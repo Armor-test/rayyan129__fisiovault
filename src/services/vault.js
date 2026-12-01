@@ -135,4 +135,15 @@ async function deleteFile(id) {
   await removeStored(id);
 }
 
-module.exports = { ALGOS, STORAGE_DIR, storagePath, storeFile, readMeta, describe, listFiles, decryptTo, deleteFile };
+module.exports = {
+  ALGOS,
+  STORAGE_DIR,
+  storagePath,
+  storeFile,
+  readMeta,
+  describe,
+  listFiles,
+  createVerifier,
+  decryptTo,
+  deleteFile,
+};
