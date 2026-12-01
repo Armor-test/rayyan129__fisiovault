@@ -21,7 +21,8 @@ Tugas kelompok mata kuliah Keamanan Informasi, Institut Teknologi Sepuluh Nopemb
 
 Proyek ini dikerjakan dengan bantuan asisten AI. Riwayat percakapannya:
 
-- [Log percakapan dengan Claude Code](docs/percakapan-claude-code.md) (transkrip pengerjaan kode dan laporan di repo ini)
+- [Log percakapan Tugas 1 dengan Claude Code](docs/percakapan-claude-code.md) (transkrip pengerjaan Tugas 1)
+- [Log percakapan Tugas 2 dengan Antigravity](docs/percakapan-tugas-2-antigravity.md) (transkrip pengerjaan Tugas 2)
 - [Percakapan ChatGPT](https://chatgpt.com/share/6adf7731-ad74-83ec-a639-1f1e0ea17cc7?ogimg=plain)
 - [Percakapan Claude (claude.ai)](https://claude.ai/share/b238a9c7-c48e-433f-8a2a-21ffb23a5d5a)
 
