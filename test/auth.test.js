@@ -121,3 +121,18 @@ test('kepemilikan file: pemilik boleh, user lain dapat 404', async () => {
   assert.strictEqual((await get('/test-files/tidak-ada', cookieA)).status, 404);
   assert.strictEqual((await get('/test-files/file-a')).status, 401); // tanpa login
 });
+
+test('register membangkitkan pasangan kunci RSA-2048 dan private key disimpan terenkripsi', async () => {
+  const res = await post('/auth/register', { username: 'pasien_kunci', password: 'password-aman-99' });
+  assert.strictEqual(res.status, 201);
+
+  const row = db
+    .prepare('SELECT id, public_key, public_key_fingerprint, private_key_enc, kek_salt FROM users WHERE username = ?')
+    .get('pasien_kunci');
+
+  assert.ok(row.public_key.includes('BEGIN PUBLIC KEY'));
+  assert.match(row.public_key_fingerprint, /^[0-9a-f]{64}$/);
+  assert.ok(Buffer.isBuffer(row.private_key_enc));
+  assert.ok(!row.private_key_enc.includes(Buffer.from('BEGIN PRIVATE KEY')));
+  assert.strictEqual(row.kek_salt.length, 32);
+});

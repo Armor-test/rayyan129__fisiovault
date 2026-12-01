@@ -1,6 +1,7 @@
 const express = require('express');
 const argon2 = require('argon2');
 const db = require('../db');
+const asym = require('../crypto/asymmetric');
 const { requireAuth } = require('../middleware/auth');
 const {
   SESSION_COOKIE,
@@ -29,6 +30,20 @@ function validCredentials(username, password) {
   );
 }
 
+async function provisionUserKeys(userId, password) {
+  const { publicKey, privateKey, fingerprint } = await asym.generateUserKeyPair();
+  const { encryptedPrivateKey, salt } = await asym.encryptPrivateKey(
+    privateKey,
+    password,
+    `user:${userId}:privkey`
+  );
+  db.prepare(
+    `UPDATE users
+     SET public_key = ?, public_key_fingerprint = ?, private_key_enc = ?, kek_salt = ?
+     WHERE id = ?`
+  ).run(publicKey, fingerprint, encryptedPrivateKey, salt, userId);
+}
+
 router.post('/register', async (req, res) => {
   const { username, password } = req.body || {};
   if (!validCredentials(username, password)) {
@@ -38,18 +53,26 @@ router.post('/register', async (req, res) => {
   }
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  let userId;
   try {
-    db.prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)').run(
-      username,
-      passwordHash,
-      Date.now()
-    );
+    const info = db
+      .prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)')
+      .run(username, passwordHash, Date.now());
+    userId = Number(info.lastInsertRowid);
   } catch (err) {
     if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       return res.status(409).json({ error: 'Username sudah dipakai' });
     }
     throw err;
   }
+
+  try {
+    await provisionUserKeys(userId, password);
+  } catch (err) {
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    throw err;
+  }
+
   res.status(201).json({ username });
 });
 
@@ -59,11 +82,18 @@ router.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'Username dan password wajib diisi' });
   }
 
-  const user = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(username);
+  const user = db
+    .prepare('SELECT id, username, password_hash, public_key, private_key_enc FROM users WHERE username = ?')
+    .get(username);
   const ok = await argon2.verify(user ? user.password_hash : await DUMMY_HASH, password);
   if (!user || !ok) {
     // Pesan sama untuk username salah & password salah.
     return res.status(401).json({ error: 'Username atau password salah' });
+  }
+
+  // Migrasi otomatis akun lama dari Tugas 1 yang belum punya pasangan kunci asimetris.
+  if (!user.public_key || !user.private_key_enc) {
+    await provisionUserKeys(user.id, password);
   }
 
   // Selalu buat token baru saat login (mencegah session fixation).
