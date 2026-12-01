@@ -69,6 +69,10 @@
           <span class="action-icon" aria-hidden="true">🤝</span>
           <span><strong>Minta akses data</strong><small>Minta rekam terapi pengguna lain</small></span>
         </button>
+        <button type="button" class="action" data-panel="verify-pdf-panel">
+          <span class="action-icon" aria-hidden="true">✍️</span>
+          <span><strong>Verifikasi &amp; sertifikat PDF</strong><small>Cek tanda tangan digital PDF</small></span>
+        </button>
       </div>
 
       <section id="upload-panel" class="card panel" hidden>
@@ -114,6 +118,40 @@
         </form>
       </section>
 
+      <section id="verify-pdf-panel" class="card panel" hidden>
+        <h3>Verifikasi Tanda Tangan Digital PDF</h3>
+        <form id="verify-upload-form" class="stack">
+          <label class="drop">
+            <input type="file" name="file" accept=".pdf" required>
+            <span>Pilih file PDF dari perangkat untuk memeriksa tanda tangan tertanam (CMS/PKCS#7)</span>
+          </label>
+          <div class="row-actions">
+            <button type="submit" class="btn primary">Verifikasi PDF</button>
+            <a class="btn ghost small" href="/signatures/certificate/download">Unduh sertifikat saya (.crt)</a>
+          </div>
+          <p class="msg" role="alert"></p>
+        </form>
+        <div id="verify-upload-result" class="sig-result" hidden></div>
+      </section>
+
+      <section id="sign-pdf-box" class="card key-box" hidden>
+        <h3 id="sign-pdf-title">Tandatangani Dokumen PDF</h3>
+        <form id="sign-pdf-form" class="stack">
+          <input type="hidden" name="fileId">
+          <label>Alasan penandatanganan
+            <input name="reason" maxlength="200" value="Disahkan melalui FisioVault">
+          </label>
+          <label>Password akun Anda (untuk membuka kunci privat RSA)
+            <input name="password" type="password" required autocomplete="current-password">
+          </label>
+          <div class="row-actions">
+            <button type="submit" class="btn primary small">Sematkan tanda tangan</button>
+            <button type="button" class="btn ghost small" id="cancel-sign-pdf">Batal</button>
+          </div>
+          <p class="msg" role="alert"></p>
+        </form>
+      </section>
+
       <section class="card">
         <div class="list-head">
           <h3>Semua dokumen</h3>
@@ -125,6 +163,7 @@
             </select>
           </label>
         </div>
+        <div id="file-verify-result" class="sig-result" hidden></div>
         <ul id="file-list" class="files"></ul>
         <p id="empty" class="empty muted" hidden>Belum ada dokumen. Mulai dengan mengunggah atau mengisi data pribadi.</p>
       </section>

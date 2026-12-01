@@ -183,6 +183,25 @@ async function loadFiles() {
       download.href = `/files/${encodeURIComponent(file.id)}/download?algo=${$('#algo').value}`;
     });
 
+    if (file.mime === 'application/pdf') {
+      const signBtn = el('button', {
+        type: 'button',
+        className: 'btn ghost small',
+        text: 'Tandatangani',
+        onClick: () => openSignPdfBox(file),
+      });
+      const verifyBtn = el('button', {
+        type: 'button',
+        className: 'btn ghost small',
+        text: 'Verifikasi',
+        onClick: async () => {
+          const res = await api(`/signatures/files/${encodeURIComponent(file.id)}/verify`);
+          renderSigResult($('#file-verify-result'), file.name, res);
+        },
+      });
+      download.before(signBtn, verifyBtn);
+    }
+
     item.querySelector('.delete').addEventListener('click', async () => {
       if (!confirm(`Hapus "${file.kind === 'form' ? 'Data pribadi' : file.name}"? Tindakan ini tidak bisa dibatalkan.`)) return;
       await api(`/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' });
@@ -517,6 +536,26 @@ async function openSharedViewer(shareId) {
       );
     }
 
+    if (file.mime === 'application/pdf') {
+      li.append(
+        el('button', {
+          type: 'button',
+          className: 'btn ghost small',
+          text: 'Verifikasi TTD',
+          onClick: async () => {
+            const res = await api(
+              `/signatures/shares/${encodeURIComponent(shareId)}/files/${encodeURIComponent(file.id)}/verify`
+            );
+            preview.replaceChildren();
+            preview.hidden = false;
+            const box = el('div', { className: 'sig-result' });
+            renderSigResult(box, file.name, res);
+            preview.append(box);
+          },
+        })
+      );
+    }
+
     li.append(el('a', { className: 'btn small download', href: baseDl, text: 'Unduh' }));
     list.append(li);
   }
@@ -524,6 +563,95 @@ async function openSharedViewer(shareId) {
   viewer.hidden = false;
   viewer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+
+// ---------- Tanda tangan & verifikasi digital PDF (Tugas 3) ----------
+function renderSigResult(container, docName, r) {
+  container.replaceChildren();
+  container.hidden = false;
+  container.className = `sig-result ${r.valid ? 'valid' : 'invalid'}`;
+
+  let headline;
+  if (!r.signed) headline = `Belum ditandatangani — ${docName}`;
+  else if (r.valid) headline = `Tanda tangan VALID — ${docName}`;
+  else headline = `Tanda tangan TIDAK VALID — ${docName}`;
+
+  container.append(el('strong', { text: headline }));
+  container.append(el('span', { text: r.reasonMessage || '' }));
+
+  if (r.signed) {
+    const accountText = r.registeredSigner
+      ? r.identityMatchesAccount
+        ? `Akun FisioVault terverifikasi: ${r.registeredSigner}`
+        : `Kunci terdaftar milik ${r.registeredSigner}, tetapi nama di sertifikat (${r.subjectCN}) berbeda`
+      : 'Kunci publik tidak terdaftar di FisioVault (penandatangan eksternal / tidak dikenal)';
+
+    container.append(
+      el('small', { text: `Penandatangan (CN): ${r.subjectCN || r.signerName || '-'} · ${accountText}` }),
+      el('small', {
+        className: 'muted',
+        text: `Waktu tanda tangan: ${r.signingTime ? new Date(r.signingTime).toLocaleString('id-ID') : '-'} · Sidik jari: ${shortFp(r.publicKeyFingerprint)}`,
+      })
+    );
+    if (r.reason) container.append(el('small', { className: 'muted', text: `Alasan: ${r.reason}` }));
+  }
+}
+
+function openSignPdfBox(file) {
+  const box = $('#sign-pdf-box');
+  const form = $('#sign-pdf-form');
+  $('#sign-pdf-title').textContent = `Tandatangani "${file.name}"`;
+  form.fileId.value = file.id;
+  form.password.value = '';
+  setMsg(form.querySelector('.msg'), '');
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+$('#cancel-sign-pdf').addEventListener('click', () => {
+  $('#sign-pdf-box').hidden = true;
+  $('#sign-pdf-form').reset();
+});
+
+$('#sign-pdf-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const msg = form.querySelector('.msg');
+  const btn = form.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const res = await postJson(`/signatures/files/${encodeURIComponent(form.fileId.value)}/sign`, {
+      reason: form.reason.value.trim(),
+      password: form.password.value,
+    });
+    $('#sign-pdf-box').hidden = true;
+    form.reset();
+    await loadFiles();
+    renderSigResult($('#file-verify-result'), res.file.name, res.verification);
+  } catch (err) {
+    setMsg(msg, err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#verify-upload-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const msg = form.querySelector('.msg');
+  const file = form.file.files[0];
+  if (!file) return;
+  setMsg(msg, 'Memverifikasi tanda tangan PDF...');
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await api('/signatures/verify-upload', { method: 'POST', body: fd });
+    setMsg(msg, '');
+    renderSigResult($('#verify-upload-result'), file.name, res);
+  } catch (err) {
+    setMsg(msg, err.message, 'error');
+    $('#verify-upload-result').hidden = true;
+  }
+});
 
 // ---------- Mulai ----------
 api('/auth/me')

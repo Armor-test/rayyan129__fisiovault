@@ -143,6 +143,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .preview-box img { max-width: 100%; max-height: 420px; border-radius: 8px; display: block; }
 .preview-box pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: .85rem; }
 
+.sig-result { margin: .8rem 0; padding: .85rem 1rem; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg); font-size: .88rem; display: flex; flex-direction: column; gap: .3rem; }
+.sig-result.valid { background: var(--primary-soft); border-color: var(--primary); }
+.sig-result.invalid { background: #fdecec; border-color: var(--danger); }
+
 @media (max-width: 720px) {
   .share-columns { grid-template-columns: 1fr; }
 }
