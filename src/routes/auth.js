@@ -2,6 +2,7 @@ const express = require('express');
 const argon2 = require('argon2');
 const db = require('../db');
 const asym = require('../crypto/asymmetric');
+const x509 = require('../crypto/x509');
 const { requireAuth } = require('../middleware/auth');
 const {
   SESSION_COOKIE,
@@ -30,18 +31,23 @@ function validCredentials(username, password) {
   );
 }
 
-async function provisionUserKeys(userId, password) {
+async function provisionUserKeys(userId, username, password) {
   const { publicKey, privateKey, fingerprint } = await asym.generateUserKeyPair();
   const { encryptedPrivateKey, salt } = await asym.encryptPrivateKey(
     privateKey,
     password,
     `user:${userId}:privkey`
   );
+  const { pem: signingCert } = x509.createSelfSignedCert({
+    publicKeyPem: publicKey,
+    privateKeyPem: privateKey,
+    commonName: username,
+  });
   db.prepare(
     `UPDATE users
-     SET public_key = ?, public_key_fingerprint = ?, private_key_enc = ?, kek_salt = ?
+     SET public_key = ?, public_key_fingerprint = ?, private_key_enc = ?, kek_salt = ?, signing_cert = ?
      WHERE id = ?`
-  ).run(publicKey, fingerprint, encryptedPrivateKey, salt, userId);
+  ).run(publicKey, fingerprint, encryptedPrivateKey, salt, signingCert, userId);
 }
 
 router.post('/register', async (req, res) => {
@@ -67,7 +73,7 @@ router.post('/register', async (req, res) => {
   }
 
   try {
-    await provisionUserKeys(userId, password);
+    await provisionUserKeys(userId, username, password);
   } catch (err) {
     db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     throw err;
@@ -93,7 +99,7 @@ router.post('/login', async (req, res) => {
 
   // Migrasi otomatis akun lama dari Tugas 1 yang belum punya pasangan kunci asimetris.
   if (!user.public_key || !user.private_key_enc) {
-    await provisionUserKeys(user.id, password);
+    await provisionUserKeys(user.id, user.username, password);
   }
 
   // Selalu buat token baru saat login (mencegah session fixation).

@@ -4,6 +4,7 @@ const cookieParser = require('cookie-parser');
 const authRoutes = require('./routes/auth');
 const fileRoutes = require('./routes/files');
 const shareRoutes = require('./routes/shares');
+const signatureRoutes = require('./routes/signatures');
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.get('/health', (req, res) => {
 app.use('/auth', authRoutes);
 app.use('/files', fileRoutes);
 app.use('/shares', shareRoutes);
+app.use('/signatures', signatureRoutes);
 
 // Pesan error ke klien dibuat umum; log hanya berisi pesan error, bukan isi data.
 app.use((err, req, res, next) => {

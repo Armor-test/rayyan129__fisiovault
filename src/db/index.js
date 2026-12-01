@@ -22,6 +22,7 @@ db.exec(`
     public_key_fingerprint TEXT,
     private_key_enc        BLOB,
     kek_salt               BLOB,
+    signing_cert           TEXT,
     created_at             INTEGER NOT NULL
   );
 
@@ -89,6 +90,7 @@ for (const [col, type] of [
   ['public_key_fingerprint', 'TEXT'],
   ['private_key_enc', 'BLOB'],
   ['kek_salt', 'BLOB'],
+  ['signing_cert', 'TEXT'],
 ]) {
   if (!userCols.has(col)) {
     db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
