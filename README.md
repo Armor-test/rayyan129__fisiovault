@@ -14,9 +14,8 @@ Tugas kelompok mata kuliah Keamanan Informasi, Institut Teknologi Sepuluh Nopemb
 
 ## Laporan
 
-- [Laporan (PDF)](docs/Laporan-FisioVault.pdf)
-- [Laporan (Word)](docs/Laporan-FisioVault.docx)
-- [Bahan laporan (Markdown)](docs/bahan-laporan.md)
+- **Tugas 1:** [Laporan (PDF)](docs/Laporan-FisioVault.pdf) · [Laporan (Word)](docs/Laporan-FisioVault.docx) · [Bahan laporan (Markdown)](docs/bahan-laporan.md)
+- **Tugas 2 (Berbagi Data Terenkripsi):** [Laporan Tugas 2 (PDF)](docs/Laporan-Tugas-2-FisioVault.pdf) · [Laporan Tugas 2 (Markdown)](docs/Laporan-Tugas-2-FisioVault.md)
 
 ## Riwayat percakapan dengan asisten AI
 
@@ -43,16 +42,16 @@ Buka http://localhost:3000.
 | Perintah | Fungsi |
 |---|---|
 | `npm start` | Menjalankan aplikasi |
-| `npm test` | Menjalankan 35 tes otomatis |
+| `npm test` | Menjalankan 46 tes otomatis |
 | `npm run bench` | Menjalankan benchmark (hasil di `bench/results/`) |
 
 ## Struktur
 
 | Folder | Isi |
 |---|---|
-| `src/crypto/` | AES-256-GCM, DES-CBC, RC4, dan pembungkus kunci (envelope encryption) |
-| `src/routes/`, `src/middleware/`, `src/auth/` | Registrasi/login, sesi, unggah/unduh, cek kepemilikan file |
-| `src/services/vault.js` | Enkripsi 3 algoritma sekaligus dan verifikasi integritas |
+| `src/crypto/` | AES-256-GCM, DES-CBC, RC4, pembungkus kunci (envelope encryption), dan RSA-2048 OAEP-SHA256 |
+| `src/routes/`, `src/middleware/`, `src/auth/` | Registrasi/login, sesi, unggah/unduh, cek kepemilikan file, dan API berbagi data (`/shares`) |
+| `src/services/` | `vault.js` (enkripsi 3 algoritma & integritas) dan `sharing.js` (berbagi data terenkripsi) |
 | `public/` | Antarmuka web |
 | `test/` | Tes otomatis |
 | `bench/` | Skrip dan hasil benchmark |
