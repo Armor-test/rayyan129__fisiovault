@@ -65,6 +65,10 @@
           <span class="action-icon" aria-hidden="true">📝</span>
           <span><strong>Isi data pribadi</strong><small>Nama, BPJS, diagnosis</small></span>
         </button>
+        <button type="button" class="action" data-panel="share-request-panel">
+          <span class="action-icon" aria-hidden="true">🤝</span>
+          <span><strong>Minta akses data</strong><small>Minta rekam terapi pengguna lain</small></span>
+        </button>
       </div>
 
       <section id="upload-panel" class="card panel" hidden>
@@ -96,6 +100,20 @@
         </form>
       </section>
 
+      <section id="share-request-panel" class="card panel" hidden>
+        <h3>Minta akses data pengguna lain</h3>
+        <form id="share-request-form" class="stack">
+          <label>Username pemilik data (pasien)
+            <input name="ownerUsername" required minlength="3" maxlength="32" placeholder="mis. pasien_budi">
+          </label>
+          <label>Keperluan / catatan (opsional)
+            <textarea name="note" maxlength="300" rows="2" placeholder="mis. Evaluasi fisioterapi lutut di Klinik B"></textarea>
+          </label>
+          <button type="submit" class="btn primary">Kirim permintaan akses</button>
+          <p class="msg" role="alert"></p>
+        </form>
+      </section>
+
       <section class="card">
         <div class="list-head">
           <h3>Semua dokumen</h3>
@@ -109,6 +127,53 @@
         </div>
         <ul id="file-list" class="files"></ul>
         <p id="empty" class="empty muted" hidden>Belum ada dokumen. Mulai dengan mengunggah atau mengisi data pribadi.</p>
+      </section>
+
+      <section class="card" id="sharing-section">
+        <div class="list-head">
+          <div>
+            <h3>Berbagi Data Terenkripsi</h3>
+            <small class="muted">Sidik jari kunci publik Anda: <code id="my-fingerprint">-</code></small>
+          </div>
+          <button type="button" class="btn ghost small" id="refresh-shares">Muat ulang</button>
+        </div>
+
+        <div id="key-package-box" class="key-box" hidden>
+          <strong>Paket Kunci Terenkripsi (RSA-OAEP-SHA256)</strong>
+          <p class="muted" id="key-package-info"></p>
+          <textarea id="key-package-text" readonly rows="4"></textarea>
+          <div class="row-actions">
+            <button type="button" class="btn primary small" id="copy-key-package">Salin untuk WhatsApp / Email</button>
+            <button type="button" class="btn ghost small" id="close-key-package">Tutup</button>
+            <span id="copy-key-msg" class="msg ok"></span>
+          </div>
+        </div>
+
+        <div class="share-columns">
+          <div>
+            <h4 class="subhead">Permintaan Masuk (Data Saya)</h4>
+            <ul id="incoming-shares" class="share-list"></ul>
+            <p id="incoming-empty" class="empty muted" hidden>Belum ada permintaan akses masuk.</p>
+          </div>
+
+          <div>
+            <h4 class="subhead">Akses Bersama (Data Pengguna Lain)</h4>
+            <ul id="outgoing-shares" class="share-list"></ul>
+            <p id="outgoing-empty" class="empty muted" hidden>Belum ada permintaan akses keluar.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="shared-viewer" class="card" hidden>
+        <div class="list-head">
+          <div>
+            <h3 id="shared-viewer-title">Dokumen Bersama</h3>
+            <small class="muted" id="shared-viewer-meta"></small>
+          </div>
+          <button type="button" class="btn ghost small" id="close-shared-viewer">Tutup</button>
+        </div>
+        <ul id="shared-file-list" class="files"></ul>
+        <div id="shared-preview" class="preview-box" hidden></div>
       </section>
     </main>
   </div>

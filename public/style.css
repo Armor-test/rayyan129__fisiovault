@@ -114,3 +114,35 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--primary-sof
   .file-info { flex-basis: calc(100% - 60px); }
   .file .btn { flex: 1; }
 }
+
+/* Berbagi data terenkripsi (Tugas 2) */
+.subhead { margin: 0 0 .7rem; font-size: .95rem; color: var(--muted); }
+.share-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.share-item { border: 1px solid var(--border); border-radius: 12px; padding: .9rem; display: flex; flex-direction: column; gap: .6rem; }
+.share-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.badge { font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 99px; background: var(--bg); color: var(--muted); }
+.badge.pending { background: #fff4e5; color: #b45309; }
+.badge.approved { background: #e0f2fe; color: #0369a1; }
+.badge.active { background: var(--primary-soft); color: var(--primary-dark); }
+.badge.revoked, .badge.rejected, .badge.expired { background: #fdecec; color: var(--danger); }
+
+.check-list { display: flex; flex-direction: column; gap: .35rem; max-height: 160px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 10px; padding: .6rem; background: var(--bg); }
+.check-row { flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; font-size: .85rem; }
+.row-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.days-input { width: 84px; }
+
+.key-box { background: var(--primary-soft); border: 1px solid var(--primary); border-radius: 12px;
+  padding: 1rem; margin-bottom: 1.1rem; display: flex; flex-direction: column; gap: .6rem; }
+.key-box textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; resize: vertical; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; background: var(--bg);
+  padding: .1rem .35rem; border-radius: 6px; }
+
+.preview-box { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.preview-box img { max-width: 100%; max-height: 420px; border-radius: 8px; display: block; }
+.preview-box pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: .85rem; }
+
+@media (max-width: 720px) {
+  .share-columns { grid-template-columns: 1fr; }
+}

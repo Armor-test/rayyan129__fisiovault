@@ -6,6 +6,7 @@ const $ = (sel) => document.querySelector(sel);
 const authView = $('#auth-view');
 const appView = $('#app-view');
 let authMode = 'login';
+let myFiles = [];
 
 async function api(path, options = {}) {
   const res = await fetch(path, { credentials: 'same-origin', ...options });
@@ -50,6 +51,7 @@ async function showApp(username) {
   appView.hidden = false;
   $('#username').textContent = username;
   await loadFiles();
+  await loadShares();
 }
 
 document.querySelectorAll('.tab').forEach((tab) => {
@@ -161,6 +163,7 @@ async function loadFiles() {
     if (err.status === 401) return showAuth();
     throw err;
   }
+  myFiles = files;
 
   const list = $('#file-list');
   list.replaceChildren();
@@ -188,6 +191,338 @@ async function loadFiles() {
 
     list.append(item);
   }
+}
+
+// ---------- Berbagi data terenkripsi (Tugas 2) ----------
+function shortFp(fp) {
+  if (!fp) return '-';
+  return fp.slice(0, 16).toUpperCase().match(/.{1,4}/g).join('-');
+}
+
+function statusInfo(share) {
+  if (share.expired) return { cls: 'expired', label: 'Kedaluwarsa' };
+  const map = {
+    pending: { cls: 'pending', label: 'Menunggu persetujuan' },
+    approved: { cls: 'approved', label: 'Menunggu klaim kunci' },
+    active: { cls: 'active', label: 'Aktif' },
+    rejected: { cls: 'rejected', label: 'Ditolak' },
+    revoked: { cls: 'revoked', label: 'Dicabut' },
+  };
+  return map[share.status] || { cls: '', label: share.status };
+}
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'className') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+    else node.setAttribute(k, v);
+  }
+  for (const child of children) {
+    if (child !== null && child !== undefined) node.append(child);
+  }
+  return node;
+}
+
+$('#share-request-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const msg = form.querySelector('.msg');
+  try {
+    await postJson('/shares/request', {
+      ownerUsername: form.ownerUsername.value.trim(),
+      note: form.note.value.trim(),
+    });
+    setMsg(msg, 'Permintaan akses terkirim. Menunggu persetujuan pemilik data.', 'ok');
+    form.reset();
+    await loadShares();
+  } catch (err) {
+    setMsg(msg, err.message, 'error');
+  }
+});
+
+$('#refresh-shares').addEventListener('click', () => loadShares());
+
+$('#copy-key-package').addEventListener('click', async () => {
+  const text = $('#key-package-text').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    setMsg($('#copy-key-msg'), 'Tersalin! Kirim lewat WhatsApp atau Email.', 'ok');
+  } catch {
+    $('#key-package-text').select();
+    setMsg($('#copy-key-msg'), 'Pilih & salin teks secara manual (Ctrl/Cmd+C).', 'ok');
+  }
+});
+
+$('#close-key-package').addEventListener('click', () => {
+  $('#key-package-box').hidden = true;
+  $('#key-package-text').value = '';
+  setMsg($('#copy-key-msg'), '');
+});
+
+$('#close-shared-viewer').addEventListener('click', () => {
+  $('#shared-viewer').hidden = true;
+  $('#shared-preview').hidden = true;
+  $('#shared-preview').replaceChildren();
+});
+
+async function loadShares() {
+  let keyInfo, incoming, outgoing;
+  try {
+    [keyInfo, incoming, outgoing] = await Promise.all([
+      api('/shares/my-key'),
+      api('/shares/incoming'),
+      api('/shares/outgoing'),
+    ]);
+  } catch (err) {
+    if (err.status === 401) return showAuth();
+    throw err;
+  }
+
+  $('#my-fingerprint').textContent = shortFp(keyInfo.publicKeyFingerprint);
+  renderIncomingShares(incoming);
+  renderOutgoingShares(outgoing);
+}
+
+function renderIncomingShares(items) {
+  const list = $('#incoming-shares');
+  list.replaceChildren();
+  $('#incoming-empty').hidden = items.length > 0;
+
+  for (const s of items) {
+    const st = statusInfo(s);
+    const li = el(
+      'li',
+      { className: 'share-item' },
+      el(
+        'div',
+        { className: 'share-head' },
+        el('strong', { text: `Dari: ${s.requesterUsername}` }),
+        el('span', { className: `badge ${st.cls}`, text: st.label })
+      ),
+      el('small', {
+        className: 'muted',
+        text: `Sidik jari kunci peminta: ${shortFp(s.counterpartyFingerprint)}`,
+      })
+    );
+
+    if (s.note) {
+      li.append(el('small', { text: `Catatan: ${s.note}` }));
+    }
+
+    if (s.status === 'pending') {
+      const msg = el('p', { className: 'msg' });
+      const checks = el('div', { className: 'check-list' });
+      if (myFiles.length === 0) {
+        checks.append(el('small', { className: 'muted', text: 'Belum ada dokumen untuk dibagikan.' }));
+      } else {
+        for (const f of myFiles) {
+          const cb = el('input', { type: 'checkbox', value: f.id });
+          checks.append(
+            el('label', { className: 'check-row' }, cb, document.createTextNode(f.kind === 'form' ? 'Data pribadi' : f.name))
+          );
+        }
+      }
+
+      const daysInput = el('input', { type: 'number', min: '1', max: '90', value: '7', className: 'days-input' });
+      const approveBtn = el('button', {
+        type: 'button',
+        className: 'btn primary small',
+        text: 'Setujui & buat kunci',
+        onClick: async () => {
+          const fileIds = [...checks.querySelectorAll('input:checked')].map((c) => c.value);
+          if (fileIds.length === 0) {
+            return setMsg(msg, 'Pilih minimal 1 dokumen terlebih dahulu.', 'error');
+          }
+          approveBtn.disabled = true;
+          try {
+            const res = await postJson(`/shares/${encodeURIComponent(s.id)}/approve`, {
+              fileIds,
+              expiresInDays: Number(daysInput.value) || 7,
+            });
+            $('#key-package-info').textContent =
+              `Kirim paket kunci ini ke "${res.requesterUsername}" lewat WhatsApp/Email (sidik jari: ${shortFp(res.requesterFingerprint)}). Paket hanya ditampilkan sekali.`;
+            $('#key-package-text').value = res.encryptedKeyPackage;
+            setMsg($('#copy-key-msg'), '');
+            $('#key-package-box').hidden = false;
+            $('#key-package-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            await loadShares();
+          } catch (err) {
+            setMsg(msg, err.message, 'error');
+            approveBtn.disabled = false;
+          }
+        },
+      });
+
+      const rejectBtn = el('button', {
+        type: 'button',
+        className: 'btn danger small',
+        text: 'Tolak',
+        onClick: async () => {
+          await postJson(`/shares/${encodeURIComponent(s.id)}/reject`, {});
+          await loadShares();
+        },
+      });
+
+      li.append(
+        checks,
+        el('div', { className: 'row-actions' }, el('small', { text: 'Berlaku (hari):' }), daysInput, approveBtn, rejectBtn),
+        msg
+      );
+    } else if (s.status === 'approved' || s.status === 'active') {
+      const expText = s.expiresAt ? new Date(s.expiresAt).toLocaleString('id-ID') : '-';
+      li.append(
+        el('small', { className: 'muted', text: `${s.fileCount} dokumen · berlaku sampai ${expText}` }),
+        el(
+          'div',
+          { className: 'row-actions' },
+          el('button', {
+            type: 'button',
+            className: 'btn danger small',
+            text: 'Cabut akses',
+            onClick: async () => {
+              if (!confirm(`Cabut akses berbagi untuk "${s.requesterUsername}"?`)) return;
+              await postJson(`/shares/${encodeURIComponent(s.id)}/revoke`, {});
+              await loadShares();
+            },
+          })
+        )
+      );
+    }
+
+    list.append(li);
+  }
+}
+
+function renderOutgoingShares(items) {
+  const list = $('#outgoing-shares');
+  list.replaceChildren();
+  $('#outgoing-empty').hidden = items.length > 0;
+
+  for (const s of items) {
+    const st = statusInfo(s);
+    const li = el(
+      'li',
+      { className: 'share-item' },
+      el(
+        'div',
+        { className: 'share-head' },
+        el('strong', { text: `Pemilik: ${s.ownerUsername}` }),
+        el('span', { className: `badge ${st.cls}`, text: st.label })
+      )
+    );
+
+    if (s.note) li.append(el('small', { className: 'muted', text: `Catatan: ${s.note}` }));
+
+    if (s.status === 'approved' && !s.expired) {
+      const pkgInput = el('textarea', {
+        rows: '3',
+        placeholder: 'Tempel paket kunci FISIOVAULT-KEY-V1:... dari WhatsApp/Email',
+      });
+      const passInput = el('input', {
+        type: 'password',
+        placeholder: 'Masukkan password akun Anda untuk membuka kunci privat',
+        autocomplete: 'current-password',
+      });
+      const msg = el('p', { className: 'msg' });
+      const claimBtn = el('button', {
+        type: 'button',
+        className: 'btn primary small',
+        text: 'Dekripsi & simpan kunci',
+        onClick: async () => {
+          claimBtn.disabled = true;
+          try {
+            await postJson(`/shares/${encodeURIComponent(s.id)}/claim`, {
+              encryptedKeyPackage: pkgInput.value.trim(),
+              password: passInput.value,
+            });
+            await loadShares();
+          } catch (err) {
+            setMsg(msg, err.message, 'error');
+            claimBtn.disabled = false;
+          }
+        },
+      });
+      li.append(pkgInput, passInput, el('div', { className: 'row-actions' }, claimBtn), msg);
+    } else if (s.status === 'active' && !s.expired) {
+      const expText = s.expiresAt ? new Date(s.expiresAt).toLocaleString('id-ID') : '-';
+      li.append(
+        el('small', { className: 'muted', text: `${s.fileCount} dokumen · berlaku sampai ${expText}` }),
+        el(
+          'div',
+          { className: 'row-actions' },
+          el('button', {
+            type: 'button',
+            className: 'btn primary small',
+            text: 'Lihat dokumen bersama',
+            onClick: () => openSharedViewer(s.id),
+          })
+        )
+      );
+    }
+
+    list.append(li);
+  }
+}
+
+async function openSharedViewer(shareId) {
+  const viewer = $('#shared-viewer');
+  const list = $('#shared-file-list');
+  const preview = $('#shared-preview');
+  preview.hidden = true;
+  preview.replaceChildren();
+
+  const data = await api(`/shares/${encodeURIComponent(shareId)}/files`);
+  $('#shared-viewer-title').textContent = `Dokumen Bersama dari ${data.ownerUsername}`;
+  $('#shared-viewer-meta').textContent =
+    `${data.files.length} dokumen · berlaku sampai ${new Date(data.expiresAt).toLocaleString('id-ID')}`;
+
+  list.replaceChildren();
+  for (const file of data.files) {
+    const li = el(
+      'li',
+      { className: 'file' },
+      el('span', { className: 'file-icon', text: iconFor(file) }),
+      el(
+        'div',
+        { className: 'file-info' },
+        el('strong', { className: 'file-name', text: file.kind === 'form' ? 'Data pribadi' : file.name }),
+        el('small', {
+          className: 'muted file-meta',
+          text: `${formatSize(file.size)} · ${new Date(file.createdAt).toLocaleString('id-ID')}`,
+        })
+      )
+    );
+
+    const baseDl = `/shares/${encodeURIComponent(shareId)}/files/${encodeURIComponent(file.id)}/download`;
+
+    if (file.mime.startsWith('image/') || file.kind === 'form') {
+      li.append(
+        el('button', {
+          type: 'button',
+          className: 'btn ghost small',
+          text: 'Pratinjau',
+          onClick: async () => {
+            preview.replaceChildren();
+            preview.hidden = false;
+            if (file.mime.startsWith('image/')) {
+              preview.append(el('img', { src: `${baseDl}?inline=1`, alt: file.name }));
+            } else {
+              const json = await api(`${baseDl}?inline=1`);
+              preview.append(el('pre', { text: JSON.stringify(json, null, 2) }));
+            }
+          },
+        })
+      );
+    }
+
+    li.append(el('a', { className: 'btn small download', href: baseDl, text: 'Unduh' }));
+    list.append(li);
+  }
+
+  viewer.hidden = false;
+  viewer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ---------- Mulai ----------
